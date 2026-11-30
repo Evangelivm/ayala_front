@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, Fragment } from "react";
+import { decode } from "he";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,11 +28,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Users, Search, Loader2, FileText, ExternalLink, CalendarIcon, X } from "lucide-react";
+import { Users, Search, Loader2, FileText, ExternalLink, CalendarIcon, X, ChevronRight } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   searchApi,
+  type OrdenBaseData,
   type OrdenCompraData,
   type OrdenServicioData,
   urlHelpers,
@@ -71,38 +73,7 @@ function AutorizacionBadge({ value }: { value: boolean | null | undefined }) {
   return <span className="text-slate-400 text-xs">-</span>;
 }
 
-function DocLink({
-  href,
-  label,
-  icon,
-  className,
-}: {
-  href: string | null | undefined;
-  label: string;
-  icon: React.ReactNode;
-  className: string;
-}) {
-  if (!href) {
-    return (
-      <span className="inline-flex items-center gap-1 px-2 py-1 text-xs bg-gray-100 text-gray-400 rounded-lg cursor-not-allowed whitespace-nowrap">
-        {icon}
-        {label}
-      </span>
-    );
-  }
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-lg transition-colors whitespace-nowrap ${className}`}
-    >
-      {icon}
-      {label}
-    </a>
-  );
-}
-
+// Select de documentos: cada opción abre su archivo; las que no existen salen en gris y deshabilitadas
 function DocumentosLinks({
   pdfUrl,
   url,
@@ -118,15 +89,43 @@ function DocumentosLinks({
   urlComprobanteRetencion: string | null | undefined;
   nroSerie: string | null | undefined;
 }) {
+  const documentos = [
+    { label: "PDF", href: pdfUrl, Icon: FileText, className: "bg-red-100 text-red-700 focus:bg-red-200 focus:text-red-700" },
+    { label: "Operación", href: url, Icon: ExternalLink, className: "bg-blue-100 text-blue-700 focus:bg-blue-200 focus:text-blue-700" },
+    { label: "Cotización", href: urlCotizacion, Icon: ExternalLink, className: "bg-purple-100 text-purple-700 focus:bg-purple-200 focus:text-purple-700" },
+    { label: "Factura", href: urlFactura, Icon: ExternalLink, className: "bg-orange-100 text-orange-700 focus:bg-orange-200 focus:text-orange-700" },
+    { label: "Comp. Ret.", href: urlComprobanteRetencion, Icon: FileText, className: "bg-indigo-100 text-indigo-700 focus:bg-indigo-200 focus:text-indigo-700" },
+  ];
+  const disponibles = documentos.filter((d) => d.href).length;
+
+  const abrir = (label: string) => {
+    const href = documentos.find((d) => d.label === label)?.href;
+    if (href) window.open(href, "_blank", "noopener,noreferrer");
+  };
+
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap gap-1">
-        <DocLink href={pdfUrl} label="PDF" icon={<FileText className="h-3 w-3" />} className="bg-red-100 text-red-700 hover:bg-red-200" />
-        <DocLink href={url} label="Operación" icon={<ExternalLink className="h-3 w-3" />} className="bg-blue-100 text-blue-700 hover:bg-blue-200" />
-        <DocLink href={urlCotizacion} label="Cotización" icon={<ExternalLink className="h-3 w-3" />} className="bg-purple-100 text-purple-700 hover:bg-purple-200" />
-        <DocLink href={urlFactura} label="Factura" icon={<ExternalLink className="h-3 w-3" />} className="bg-orange-100 text-orange-700 hover:bg-orange-200" />
-        <DocLink href={urlComprobanteRetencion} label="Comp. Ret." icon={<FileText className="h-3 w-3" />} className="bg-indigo-100 text-indigo-700 hover:bg-indigo-200" />
-      </div>
+      {/* value fijo en "" para poder abrir el mismo documento varias veces */}
+      <Select value="" onValueChange={abrir}>
+        <SelectTrigger aria-label="Documentos" className="h-8 w-[170px] text-xs">
+          <SelectValue placeholder={`Documentos (${disponibles}/${documentos.length})`} />
+        </SelectTrigger>
+        <SelectContent>
+          {documentos.map(({ label, href, Icon, className }) => (
+            <SelectItem
+              key={label}
+              value={label}
+              disabled={!href}
+              className={`mb-1 text-xs font-medium ${href ? `cursor-pointer ${className}` : "bg-gray-100 text-gray-400"}`}
+            >
+              <span className="flex items-center gap-2">
+                <Icon className="h-3 w-3 text-current" />
+                {label}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {urlComprobanteRetencion && nroSerie && (
         <span className="text-[11px] text-slate-500">
           N° Serie: <span className="font-mono text-indigo-700">{nroSerie}</span>
@@ -145,7 +144,168 @@ function EstadoBadge({ estado }: { estado: string | null | undefined }) {
         : estado === "COMPLETADA"
           ? "bg-blue-100 text-blue-800"
           : "bg-slate-100 text-slate-800";
-  return <span className={`px-2 py-1 rounded-full text-xs font-semibold ${clase}`}>{estado || "-"}</span>;
+  // El valor llega en mayúsculas (p. ej. PARCIALMENTE_RECEPCIONADA): solo cambia cómo se muestra
+  const texto = estado
+    ? estado.charAt(0) + estado.slice(1).toLowerCase().replace(/_/g, " ")
+    : "-";
+  return <span className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${clase}`}>{texto}</span>;
+}
+
+// Valores sin vacíos ni repetidos
+const unicos = (valores: Array<string | null | undefined>): string[] => [
+  ...new Set(valores.map((v) => v?.trim()).filter((v): v is string => !!v)),
+];
+
+function ListaCodigos({ valores }: { valores: string[] }) {
+  if (valores.length === 0) return <span className="text-slate-400">-</span>;
+  return (
+    <div className="flex flex-col gap-0.5 font-mono text-xs">
+      {valores.map((v) => (
+        <span key={v} className="whitespace-nowrap">{v}</span>
+      ))}
+    </div>
+  );
+}
+
+function DetalleItems({ items, simbolo }: { items: OrdenBaseData["items"]; simbolo: string }) {
+  if (!items || items.length === 0) {
+    return <p className="py-2 text-sm text-muted-foreground">Esta orden no tiene ítems registrados</p>;
+  }
+  return (
+    <div className="rounded-md border bg-white">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Descripción</TableHead>
+            <TableHead>Centro Costo</TableHead>
+            <TableHead className="text-right">Cantidad</TableHead>
+            <TableHead className="text-right">Valor Unitario</TableHead>
+            <TableHead className="text-right">Sub Total</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item, i) => (
+            <TableRow key={i}>
+              <TableCell className="whitespace-normal">
+                {item.descripcion_item ? decode(item.descripcion_item) : "-"}
+              </TableCell>
+              <TableCell className="font-mono text-xs">{item.centro_costo || "-"}</TableCell>
+              <TableCell className="text-right font-mono">{Number(item.cantidad_solicitada)}</TableCell>
+              <TableCell className="text-right font-mono">
+                {simbolo} {Number(item.precio_unitario).toFixed(2)}
+              </TableCell>
+              <TableCell className="text-right font-mono">
+                {simbolo} {Number(item.subtotal).toFixed(2)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+type FilaOrden = OrdenBaseData & { id: number; pdfUrl: string };
+
+function TablaOrdenes({ ordenes, claseNumero }: { ordenes: FilaOrden[]; claseNumero: string }) {
+  const [abiertas, setAbiertas] = useState<Set<number>>(new Set());
+
+  const alternar = (id: number) =>
+    setAbiertas((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  return (
+    <div className="rounded-md border overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Número</TableHead>
+            <TableHead>Fecha</TableHead>
+            <TableHead className="min-w-[180px]">Proveedor</TableHead>
+            <TableHead>Centro Costos</TableHead>
+            <TableHead>Vehículo</TableHead>
+            <TableHead>N° Factura</TableHead>
+            <TableHead className="text-right">Total</TableHead>
+            <TableHead className="w-px whitespace-nowrap text-center">Estado</TableHead>
+            <TableHead className="w-px whitespace-nowrap text-center">Admin.</TableHead>
+            <TableHead className="w-px whitespace-nowrap text-center">Jefe Proy.</TableHead>
+            <TableHead className="w-px whitespace-nowrap text-center">Contab.</TableHead>
+            <TableHead>Documentos</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {ordenes.map((orden) => {
+            const abierta = abiertas.has(orden.id);
+            const simbolo = orden.moneda === "SOLES" ? "S/." : "$";
+            return (
+              <Fragment key={orden.id}>
+                <TableRow className="cursor-pointer" onClick={() => alternar(orden.id)}>
+                  <TableCell className={`font-mono font-semibold ${claseNumero}`}>
+                    <button type="button" aria-expanded={abierta} className="inline-flex items-center gap-1">
+                      <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${abierta ? "rotate-90" : ""}`} />
+                      {orden.numero_orden}
+                    </button>
+                  </TableCell>
+                  <TableCell>{formatDateString(orden.fecha_orden)}</TableCell>
+                  <TableCell className="max-w-[220px] truncate">
+                    {orden.nombre_proveedor || <span className="text-slate-400 italic">Sin proveedor</span>}
+                  </TableCell>
+                  <TableCell>
+                    <ListaCodigos valores={unicos((orden.items || []).map((i) => i.centro_costo))} />
+                  </TableCell>
+                  <TableCell>
+                    {/* Placa de la cabecera (formato antiguo) y de cada ítem */}
+                    <ListaCodigos
+                      valores={unicos([orden.placa_unidad, ...(orden.items || []).map((i) => i.placa_vehiculo)])}
+                    />
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {orden.nro_factura || orden.multifacturas_nros || "-"}
+                  </TableCell>
+                  <TableCell className="text-right font-mono font-semibold text-green-700">
+                    {simbolo} {Number(orden.total).toFixed(2)}
+                  </TableCell>
+                  <TableCell className="w-px whitespace-nowrap text-center">
+                    <EstadoBadge estado={orden.estado} />
+                  </TableCell>
+                  <TableCell className="w-px whitespace-nowrap text-center">
+                    <AutorizacionBadge value={orden.auto_administrador} />
+                  </TableCell>
+                  <TableCell className="w-px whitespace-nowrap text-center">
+                    <AutorizacionBadge value={orden.jefe_proyecto} />
+                  </TableCell>
+                  <TableCell className="w-px whitespace-nowrap text-center">
+                    <AutorizacionBadge value={orden.auto_contabilidad} />
+                  </TableCell>
+                  {/* Abrir un documento no debe desplegar la fila */}
+                  <TableCell onClick={(e) => e.stopPropagation()} className="cursor-default">
+                    <DocumentosLinks
+                      pdfUrl={orden.pdfUrl}
+                      url={orden.url}
+                      urlCotizacion={orden.url_cotizacion}
+                      urlFactura={orden.url_factura}
+                      urlComprobanteRetencion={orden.url_comprobante_retencion}
+                      nroSerie={orden.nro_serie}
+                    />
+                  </TableCell>
+                </TableRow>
+                {abierta && (
+                  <TableRow className="bg-slate-50 hover:bg-slate-50">
+                    <TableCell colSpan={12} className="p-3">
+                      <DetalleItems items={orden.items} simbolo={simbolo} />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
 }
 
 const PAGE_SIZE = 20;
@@ -157,13 +317,15 @@ export default function RegistroRecursosHumanosPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<string>("TODOS");
   const [fechaFiltro, setFechaFiltro] = useState<Date | undefined>(undefined);
+  const [centroCosto, setCentroCosto] = useState("");
 
   const filtros = useMemo(
     () => ({
       estado: filtroEstado !== "TODOS" ? filtroEstado : undefined,
       fecha: fechaFiltro ? format(fechaFiltro, "yyyy-MM-dd") : undefined,
+      centroCosto: centroCosto.trim() || undefined,
     }),
-    [filtroEstado, fechaFiltro]
+    [filtroEstado, fechaFiltro, centroCosto]
   );
 
   // ---- Órdenes de Compra ----
@@ -212,9 +374,9 @@ export default function RegistroRecursosHumanosPage() {
     const timer = setTimeout(() => {
       fetchOrdenesCompra();
       fetchOrdenesServicio();
-    }, searchTerm ? 400 : 0);
+    }, searchTerm || centroCosto ? 400 : 0);
     return () => clearTimeout(timer);
-  }, [searchTerm, pageCompra, pageServicio, filtros, fetchOrdenesCompra, fetchOrdenesServicio]);
+  }, [searchTerm, centroCosto, pageCompra, pageServicio, filtros, fetchOrdenesCompra, fetchOrdenesServicio]);
 
   // WebSocket: refrescar automáticamente ante cambios (vista de solo lectura)
   useWebSocket("ordenCompraUpdated", fetchOrdenesCompra);
@@ -257,7 +419,7 @@ export default function RegistroRecursosHumanosPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <Input
                   type="text"
-                  placeholder="Buscar por número de orden o proveedor..."
+                  placeholder="Buscar por orden, proveedor, placa o centro de costo..."
                   value={searchTerm}
                   onChange={(e) => {
                     setSearchTerm(e.target.value);
@@ -313,6 +475,19 @@ export default function RegistroRecursosHumanosPage() {
                 </PopoverContent>
               </Popover>
 
+              <Input
+                type="text"
+                aria-label="Filtrar por centro de costo"
+                placeholder="Centro de costo"
+                value={centroCosto}
+                onChange={(e) => {
+                  setCentroCosto(e.target.value);
+                  setPageCompra(1);
+                  setPageServicio(1);
+                }}
+                className="w-[200px] bg-white"
+              />
+
               {fechaFiltro && (
                 <Button
                   variant="ghost"
@@ -351,67 +526,14 @@ export default function RegistroRecursosHumanosPage() {
                     {searchTerm ? "No se encontraron órdenes con ese criterio" : "No hay órdenes de compra registradas"}
                   </div>
                 ) : (
-                  <div className="rounded-md border overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Número</TableHead>
-                          <TableHead>Fecha</TableHead>
-                          <TableHead className="min-w-[180px]">Proveedor</TableHead>
-                          <TableHead>N° Factura</TableHead>
-                          <TableHead className="text-right">Total</TableHead>
-                          <TableHead>Estado</TableHead>
-                          <TableHead>Admin.</TableHead>
-                          <TableHead>Jefe Proy.</TableHead>
-                          <TableHead>Contab.</TableHead>
-                          <TableHead className="min-w-[320px]">Documentos</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {ordenesCompra.map((orden) => (
-                          <TableRow key={orden.id_orden_compra}>
-                            <TableCell className="font-mono font-semibold text-blue-600">
-                              {orden.numero_orden}
-                            </TableCell>
-                            <TableCell>{formatDateString(orden.fecha_orden)}</TableCell>
-                            <TableCell className="max-w-[220px] truncate">
-                              {orden.nombre_proveedor || <span className="text-slate-400 italic">Sin proveedor</span>}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs">
-                              {orden.nro_factura || orden.multifacturas_nros || "-"}
-                            </TableCell>
-                            <TableCell className="text-right font-mono font-semibold text-green-700">
-                              {orden.moneda === "SOLES" ? "S/." : "$"} {Number(orden.total).toFixed(2)}
-                            </TableCell>
-                            <TableCell>
-                              <EstadoBadge estado={orden.estado} />
-                            </TableCell>
-                            <TableCell>
-                              <AutorizacionBadge value={orden.auto_administrador} />
-                            </TableCell>
-                            <TableCell>
-                              <AutorizacionBadge value={orden.jefe_proyecto} />
-                            </TableCell>
-                            <TableCell>
-                              <AutorizacionBadge value={orden.auto_contabilidad} />
-                            </TableCell>
-                            <TableCell>
-                              {orden.id_orden_compra && (
-                                <DocumentosLinks
-                                  pdfUrl={urlHelpers.getOrdenCompraPdfUrl(orden.id_orden_compra)}
-                                  url={orden.url}
-                                  urlCotizacion={orden.url_cotizacion}
-                                  urlFactura={orden.url_factura}
-                                  urlComprobanteRetencion={orden.url_comprobante_retencion}
-                                  nroSerie={orden.nro_serie}
-                                />
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+                  <TablaOrdenes
+                    claseNumero="text-blue-600"
+                    ordenes={ordenesCompra.map((o) => ({
+                      ...o,
+                      id: o.id_orden_compra!,
+                      pdfUrl: urlHelpers.getOrdenCompraPdfUrl(o.id_orden_compra!),
+                    }))}
+                  />
                 )}
 
                 {totalPagesCompra > 1 && (
@@ -462,67 +584,14 @@ export default function RegistroRecursosHumanosPage() {
                     {searchTerm ? "No se encontraron órdenes con ese criterio" : "No hay órdenes de servicio registradas"}
                   </div>
                 ) : (
-                  <div className="rounded-md border overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Número</TableHead>
-                          <TableHead>Fecha</TableHead>
-                          <TableHead className="min-w-[180px]">Proveedor</TableHead>
-                          <TableHead>N° Factura</TableHead>
-                          <TableHead className="text-right">Total</TableHead>
-                          <TableHead>Estado</TableHead>
-                          <TableHead>Admin.</TableHead>
-                          <TableHead>Jefe Proy.</TableHead>
-                          <TableHead>Contab.</TableHead>
-                          <TableHead className="min-w-[320px]">Documentos</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {ordenesServicio.map((orden) => (
-                          <TableRow key={orden.id_orden_servicio}>
-                            <TableCell className="font-mono font-semibold text-green-600">
-                              {orden.numero_orden}
-                            </TableCell>
-                            <TableCell>{formatDateString(orden.fecha_orden)}</TableCell>
-                            <TableCell className="max-w-[220px] truncate">
-                              {orden.nombre_proveedor || <span className="text-slate-400 italic">Sin proveedor</span>}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs">
-                              {orden.nro_factura || orden.multifacturas_nros || "-"}
-                            </TableCell>
-                            <TableCell className="text-right font-mono font-semibold text-green-700">
-                              {orden.moneda === "SOLES" ? "S/." : "$"} {Number(orden.total).toFixed(2)}
-                            </TableCell>
-                            <TableCell>
-                              <EstadoBadge estado={orden.estado} />
-                            </TableCell>
-                            <TableCell>
-                              <AutorizacionBadge value={orden.auto_administrador} />
-                            </TableCell>
-                            <TableCell>
-                              <AutorizacionBadge value={orden.jefe_proyecto} />
-                            </TableCell>
-                            <TableCell>
-                              <AutorizacionBadge value={orden.auto_contabilidad} />
-                            </TableCell>
-                            <TableCell>
-                              {orden.id_orden_servicio && (
-                                <DocumentosLinks
-                                  pdfUrl={urlHelpers.getOrdenServicioPdfUrl(orden.id_orden_servicio)}
-                                  url={orden.url}
-                                  urlCotizacion={orden.url_cotizacion}
-                                  urlFactura={orden.url_factura}
-                                  urlComprobanteRetencion={orden.url_comprobante_retencion}
-                                  nroSerie={orden.nro_serie}
-                                />
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
+                  <TablaOrdenes
+                    claseNumero="text-green-600"
+                    ordenes={ordenesServicio.map((o) => ({
+                      ...o,
+                      id: o.id_orden_servicio!,
+                      pdfUrl: urlHelpers.getOrdenServicioPdfUrl(o.id_orden_servicio!),
+                    }))}
+                  />
                 )}
 
                 {totalPagesServicio > 1 && (
