@@ -28,17 +28,19 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Users, Search, Loader2, FileText, ExternalLink, CalendarIcon, X, ChevronRight } from "lucide-react";
+import { Users, Search, Loader2, FileText, ExternalLink, CalendarIcon, X, ChevronRight, Download } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { es } from "date-fns/locale";
 import {
   searchApi,
+  camionesApi,
   type OrdenBaseData,
   type OrdenCompraData,
   type OrdenServicioData,
   urlHelpers,
 } from "@/lib/connections";
 import { useWebSocket } from "@/lib/useWebSocket";
+import { exportarOrdenesExcel, unicos } from "./exportar-excel";
 
 // Helper para parsear fechas DATE del backend sin conversión de zona horaria
 const parseDateSafe = (dateString: string): Date => {
@@ -150,11 +152,6 @@ function EstadoBadge({ estado }: { estado: string | null | undefined }) {
     : "-";
   return <span className={`px-2 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${clase}`}>{texto}</span>;
 }
-
-// Valores sin vacíos ni repetidos
-const unicos = (valores: Array<string | null | undefined>): string[] => [
-  ...new Set(valores.map((v) => v?.trim()).filter((v): v is string => !!v)),
-];
 
 function ListaCodigos({ valores }: { valores: string[] }) {
   if (valores.length === 0) return <span className="text-slate-400">-</span>;
@@ -317,16 +314,38 @@ export default function RegistroRecursosHumanosPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<string>("TODOS");
   const [fechaFiltro, setFechaFiltro] = useState<Date | undefined>(undefined);
-  const [centroCosto, setCentroCosto] = useState("");
+  const [vehiculo, setVehiculo] = useState("TODOS");
+  const [placas, setPlacas] = useState<string[]>([]);
+
+  useEffect(() => {
+    camionesApi.getAll().then((camiones) => setPlacas(unicos(camiones.map((c) => c.placa)).sort()));
+  }, []);
 
   const filtros = useMemo(
     () => ({
       estado: filtroEstado !== "TODOS" ? filtroEstado : undefined,
       fecha: fechaFiltro ? format(fechaFiltro, "yyyy-MM-dd") : undefined,
-      centroCosto: centroCosto.trim() || undefined,
+      vehiculo: vehiculo !== "TODOS" ? vehiculo : undefined,
     }),
-    [filtroEstado, fechaFiltro, centroCosto]
+    [filtroEstado, fechaFiltro, vehiculo]
   );
+
+  // ---- Exportación a Excel ----
+  const [exportando, setExportando] = useState(false);
+  const [errorExportar, setErrorExportar] = useState("");
+
+  const exportar = async () => {
+    setExportando(true);
+    setErrorExportar("");
+    try {
+      await exportarOrdenesExcel(searchTerm, filtros);
+    } catch (error) {
+      console.error("Error al exportar a Excel:", error);
+      setErrorExportar(error instanceof Error ? error.message : "No se pudo generar el Excel");
+    } finally {
+      setExportando(false);
+    }
+  };
 
   // ---- Órdenes de Compra ----
   const [ordenesCompra, setOrdenesCompra] = useState<OrdenCompraData[]>([]);
@@ -374,9 +393,9 @@ export default function RegistroRecursosHumanosPage() {
     const timer = setTimeout(() => {
       fetchOrdenesCompra();
       fetchOrdenesServicio();
-    }, searchTerm || centroCosto ? 400 : 0);
+    }, searchTerm ? 400 : 0);
     return () => clearTimeout(timer);
-  }, [searchTerm, centroCosto, pageCompra, pageServicio, filtros, fetchOrdenesCompra, fetchOrdenesServicio]);
+  }, [searchTerm, pageCompra, pageServicio, filtros, fetchOrdenesCompra, fetchOrdenesServicio]);
 
   // WebSocket: refrescar automáticamente ante cambios (vista de solo lectura)
   useWebSocket("ordenCompraUpdated", fetchOrdenesCompra);
@@ -400,6 +419,15 @@ export default function RegistroRecursosHumanosPage() {
                   Consulta de órdenes de compra y servicio (solo lectura)
                 </p>
               </div>
+            </div>
+            <div className="flex flex-col items-end gap-1">
+              <Button onClick={exportar} disabled={exportando} className="bg-green-600 text-white hover:bg-green-700">
+                {exportando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+                {exportando ? "Generando..." : "Exportar a Excel"}
+              </Button>
+              {errorExportar && (
+                <span role="alert" className="text-xs text-red-600">{errorExportar}</span>
+              )}
             </div>
           </div>
         </div>
@@ -475,18 +503,26 @@ export default function RegistroRecursosHumanosPage() {
                 </PopoverContent>
               </Popover>
 
-              <Input
-                type="text"
-                aria-label="Filtrar por centro de costo"
-                placeholder="Centro de costo"
-                value={centroCosto}
-                onChange={(e) => {
-                  setCentroCosto(e.target.value);
-                  setPageCompra(1);
-                  setPageServicio(1);
-                }}
-                className="w-[200px] bg-white"
-              />
+              <div className="min-w-[180px]">
+                <Select
+                  value={vehiculo}
+                  onValueChange={(v) => {
+                    setVehiculo(v);
+                    setPageCompra(1);
+                    setPageServicio(1);
+                  }}
+                >
+                  <SelectTrigger aria-label="Filtrar por vehículo">
+                    <SelectValue placeholder="Vehículo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="TODOS">Todos los vehículos</SelectItem>
+                    {placas.map((placa) => (
+                      <SelectItem key={placa} value={placa}>{placa}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
               {fechaFiltro && (
                 <Button

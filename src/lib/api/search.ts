@@ -35,8 +35,8 @@ export interface FiltrosOrdenes {
   jefeProyecto?: boolean;
   procedePago?: string;
   condicion?: "CREDITO" | "CONTADO";
-  // Código (o parte) del centro de costo de algún ítem
-  centroCosto?: string;
+  // Placa asignada a la orden o a alguno de sus ítems
+  vehiculo?: string;
   // Incluir las demás órdenes de cada multifactura que aparezca en el resultado
   agrupar?: boolean;
 }
