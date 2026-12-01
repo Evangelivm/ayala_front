@@ -2,13 +2,12 @@ import { decode } from "he";
 import type { Cell, Workbook, Worksheet } from "exceljs";
 import {
   searchApi,
-  urlHelpers,
   type FiltrosOrdenes,
   type OrdenBaseData,
   type SearchResult,
 } from "@/lib/connections";
 
-type FilaOrden = OrdenBaseData & { id: number; pdfUrl: string };
+type FilaOrden = OrdenBaseData & { id: number };
 
 // Valores sin vacíos ni repetidos
 export const unicos = (valores: Array<string | null | undefined>): string[] => [
@@ -50,10 +49,6 @@ const COLORES = {
   amarillo: ["FFFEF9C3", "FF854D0E"],
   azul: ["FFDBEAFE", "FF1E40AF"],
   gris: ["FFF1F5F9", "FF94A3B8"],
-  rojo: ["FFFEE2E2", "FFB91C1C"],
-  morado: ["FFF3E8FF", "FF7E22CE"],
-  naranja: ["FFFFEDD5", "FFC2410C"],
-  indigo: ["FFE0E7FF", "FF4338CA"],
 } as const;
 
 function pintar(celda: Cell, color: keyof typeof COLORES) {
@@ -71,14 +66,6 @@ const COLUMNAS: Array<[titulo: string, ancho: number]> = [
   ["N° Factura", 18],
   ["Total", 16],
   ["Estado", 16],
-  ["Admin.", 12],
-  ["Jefe Proy.", 12],
-  ["Contab.", 12],
-  ["PDF", 13],
-  ["Operación", 13],
-  ["Cotización", 13],
-  ["Factura", 13],
-  ["Comp. Ret.", 13],
   ["N° Serie", 16],
 ];
 
@@ -125,8 +112,6 @@ function agregarHoja(libro: Workbook, nombre: string, ordenes: FilaOrden[], colo
     const estado = orden.estado
       ? orden.estado.charAt(0) + orden.estado.slice(1).toLowerCase().replace(/_/g, " ")
       : "-";
-    const autorizacion = (v: boolean | null | undefined) =>
-      v === true ? "Aprobado" : v === false ? "Pendiente" : "-";
     const fecha = orden.fecha_orden?.slice(0, 10);
 
     const fila = hoja.addRow([
@@ -138,9 +123,6 @@ function agregarHoja(libro: Workbook, nombre: string, ordenes: FilaOrden[], colo
       orden.nro_factura || orden.multifacturas_nros || "-",
       Number(orden.total),
       estado,
-      autorizacion(orden.auto_administrador),
-      autorizacion(orden.jefe_proyecto),
-      autorizacion(orden.auto_contabilidad),
     ]);
     fila.font = { bold: true };
     for (let col = 1; col <= COLUMNAS.length; col++) {
@@ -159,25 +141,7 @@ function agregarHoja(libro: Workbook, nombre: string, ordenes: FilaOrden[], colo
         : orden.estado === "COMPLETADA" ? "azul"
         : "gris"
     );
-    [orden.auto_administrador, orden.jefe_proyecto, orden.auto_contabilidad].forEach((v, i) =>
-      pintar(fila.getCell(9 + i), v === true ? "verde" : v === false ? "amarillo" : "gris")
-    );
-
-    const documentos: Array<[string | null | undefined, keyof typeof COLORES]> = [
-      [orden.pdfUrl, "rojo"],
-      [orden.url, "azul"],
-      [orden.url_cotizacion, "morado"],
-      [orden.url_factura, "naranja"],
-      [orden.url_comprobante_retencion, "indigo"],
-    ];
-    documentos.forEach(([href, color], i) => {
-      const c = fila.getCell(12 + i);
-      c.value = href ? { text: "Abrir", hyperlink: href, tooltip: href.slice(0, 255) } : "-";
-      c.alignment = { vertical: "top", horizontal: "center" };
-      pintar(c, href ? color : "gris");
-      if (href) c.font = { ...c.font, underline: true };
-    });
-    fila.getCell(17).value = (orden.url_comprobante_retencion && orden.nro_serie) || "-";
+    fila.getCell(9).value = (orden.url_comprobante_retencion && orden.nro_serie) || "-";
 
     if (items.length === 0) {
       enmarcar(hoja, fila.number, fila.number);
@@ -226,16 +190,15 @@ function agregarHoja(libro: Workbook, nombre: string, ordenes: FilaOrden[], colo
 
 /** Descarga todas las órdenes de compra y servicio que cumplen la búsqueda y los filtros actuales */
 export async function exportarOrdenesExcel(busqueda: string, filtros: FiltrosOrdenes) {
-  const [compras, servicios] = await Promise.all([
-    traerTodo(
-      (page) => searchApi.ordenesCompra(busqueda, page, LOTE, filtros),
-      (o) => o.id_orden_compra!
-    ),
-    traerTodo(
-      (page) => searchApi.ordenesServicio(busqueda, page, LOTE, filtros),
-      (o) => o.id_orden_servicio!
-    ),
-  ]);
+  // Una consulta después de la otra, para no cargar de golpe el servidor
+  const compras = await traerTodo(
+    (page) => searchApi.ordenesCompra(busqueda, page, LOTE, filtros),
+    (o) => o.id_orden_compra!
+  );
+  const servicios = await traerTodo(
+    (page) => searchApi.ordenesServicio(busqueda, page, LOTE, filtros),
+    (o) => o.id_orden_servicio!
+  );
 
   const { default: ExcelJS } = await import("exceljs");
   const libro = new ExcelJS.Workbook();
@@ -243,21 +206,13 @@ export async function exportarOrdenesExcel(busqueda: string, filtros: FiltrosOrd
   agregarHoja(
     libro,
     "Órdenes de Compra",
-    compras.map((o) => ({
-      ...o,
-      id: o.id_orden_compra!,
-      pdfUrl: urlHelpers.getOrdenCompraPdfUrl(o.id_orden_compra!),
-    })),
+    compras.map((o) => ({ ...o, id: o.id_orden_compra! })),
     "FF1D4ED8"
   );
   agregarHoja(
     libro,
     "Órdenes de Servicio",
-    servicios.map((o) => ({
-      ...o,
-      id: o.id_orden_servicio!,
-      pdfUrl: urlHelpers.getOrdenServicioPdfUrl(o.id_orden_servicio!),
-    })),
+    servicios.map((o) => ({ ...o, id: o.id_orden_servicio! })),
     "FF15803D"
   );
 
