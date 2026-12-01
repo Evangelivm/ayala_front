@@ -90,6 +90,7 @@ import {
   type EmpresaData,
   type MultifacturaDetalle,
 } from "@/lib/connections";
+import { useWebSocket } from "@/lib/useWebSocket";
 import { OrdenEditDialog } from "@/components/orden-edit-dialog";
 import { BorradoresBar, useHidratarBorradores } from "@/components/borradores-bar";
 import { useBorradorFormulario, type DatosBorradorEdicion } from "@/hooks/use-borrador-formulario";
@@ -115,6 +116,23 @@ type BackendLog = {
   status: "ok" | "error";
   respuesta: string;
 };
+
+/**
+ * Tiempo real para las órdenes: vuelve a consultar cuando el servidor avisa.
+ * La espera da tiempo a que el buscador se actualice y agrupa avisos seguidos.
+ */
+function useRecargaEnVivo(evento: string, recargar: () => void) {
+  const recargarRef = useRef(recargar);
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    recargarRef.current = recargar;
+  });
+  useEffect(() => () => clearTimeout(espera.current), []);
+  useWebSocket(evento, () => {
+    clearTimeout(espera.current);
+    espera.current = setTimeout(() => recargarRef.current(), 1500);
+  });
+}
 
 function useBackendLogs<TId extends string | number>(
   persistFn?: (id: TId, logsJson: string) => Promise<void>
@@ -818,6 +836,12 @@ function ProgramacionTecnicaTab({ borradorPendiente, onBorradorAbierto }: TabBor
   const [fechaFilter, setFechaFilter] = useState("");
   const [fechaHastaFilter, setFechaHastaFilter] = useState("");
   const [orden, setOrden] = useState<"asc" | "desc">("desc");
+  // Tiempo real: cada aviso del servidor vuelve a consultar sin mostrar "cargando"
+  const [version, setVersion] = useState(0);
+  const versionCargada = useRef(0);
+  const refrescar = () => setVersion((v) => v + 1);
+  useWebSocket("programacionTecnicaUpdated", refrescar);
+  useWebSocket("prog-tecnica-completada", refrescar);
   const [editItem, setEditItem] = useState<ProgramacionTecnicaData | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [borradorInicial, setBorradorInicial] = useState<Borrador | null>(null);
@@ -840,11 +864,15 @@ function ProgramacionTecnicaTab({ borradorPendiente, onBorradorAbierto }: TabBor
         setIdentificadoresConGuiaExtendida(idsExtendida);
       })
       .catch(() => {});
-  }, []);
+  }, [version]);
 
   useEffect(() => {
+    const silencioso = version !== versionCargada.current;
+    let vigente = true;
+    // La espera también agrupa varios avisos seguidos en una sola consulta
     const timer = setTimeout(() => {
-      setIsLoading(true);
+      versionCargada.current = version;
+      if (!silencioso) setIsLoading(true);
       searchApi
         .programacionTecnica(searchTerm, page, LIMIT, {
           fecha: fechaFilter || undefined,
@@ -852,6 +880,7 @@ function ProgramacionTecnicaTab({ borradorPendiente, onBorradorAbierto }: TabBor
           orden,
         })
         .then((result) => {
+          if (!vigente) return;
           const seen = new Set<number>();
           const deduped = result.data.filter((item) => {
             if (seen.has(item.id)) return false;
@@ -865,9 +894,12 @@ function ProgramacionTecnicaTab({ borradorPendiente, onBorradorAbierto }: TabBor
         })
         .catch(() => toast.error("Error al cargar los datos"))
         .finally(() => setIsLoading(false));
-    }, searchTerm ? 400 : 0);
-    return () => clearTimeout(timer);
-  }, [searchTerm, page, fechaFilter, fechaHastaFilter, orden]);
+    }, searchTerm || silencioso ? 400 : 0);
+    return () => {
+      vigente = false;
+      clearTimeout(timer);
+    };
+  }, [searchTerm, page, fechaFilter, fechaHastaFilter, orden, version]);
 
   // Cargar guías extendidas para los registros visibles que las tengan
   useEffect(() => {
@@ -1487,6 +1519,7 @@ function OrdenesCompraTab({ borradorPendiente, onBorradorAbierto }: TabBorradorP
       setTotal(result.total);
     } catch { /* ignore */ }
   };
+  useRecargaEnVivo("ordenCompraUpdated", reloadData);
 
   const isNroFacturaDuplicado = (nroFactura: string, ordenId: number | null, idProveedor: number | null): boolean => {
     if (!nroFactura?.trim()) return false;
@@ -2252,6 +2285,7 @@ function OrdenesServicioTab({ borradorPendiente, onBorradorAbierto }: TabBorrado
       setTotal(result.total);
     } catch { /* ignore */ }
   };
+  useRecargaEnVivo("ordenServicioUpdated", reloadData);
 
   const isNroFacturaDuplicado = (nroFactura: string, ordenId: number | null, idProveedor: number | null): boolean => {
     if (!nroFactura?.trim()) return false;

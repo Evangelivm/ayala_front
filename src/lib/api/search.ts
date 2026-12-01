@@ -37,6 +37,9 @@ export interface FiltrosOrdenes {
   condicion?: "CREDITO" | "CONTADO";
   // Placa asignada a la orden o a alguno de sus ítems
   vehiculo?: string;
+  // Intervalo sobre la fecha de la orden (yyyy-MM-dd)
+  fechaDesde?: string;
+  fechaHasta?: string;
   // Incluir las demás órdenes de cada multifactura que aparezca en el resultado
   agrupar?: boolean;
 }

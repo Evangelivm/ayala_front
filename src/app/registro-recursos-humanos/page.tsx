@@ -137,6 +137,41 @@ function DocumentosLinks({
   );
 }
 
+// Selector de uno de los extremos del intervalo de fechas
+function SelectorFecha({
+  etiqueta,
+  fecha,
+  onChange,
+  deshabilitar,
+}: {
+  etiqueta: string;
+  fecha: Date | undefined;
+  onChange: (fecha: Date | undefined) => void;
+  deshabilitar: (dia: Date) => boolean;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" className="justify-start text-left font-normal">
+          <CalendarIcon className="mr-2 h-4 w-4" />
+          {fecha ? `${etiqueta}: ${format(fecha, "dd/MM/yyyy")}` : etiqueta}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={fecha}
+          defaultMonth={fecha}
+          onSelect={onChange}
+          disabled={deshabilitar}
+          locale={es}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function EstadoBadge({ estado }: { estado: string | null | undefined }) {
   const clase =
     estado === "PENDIENTE"
@@ -313,7 +348,8 @@ export default function RegistroRecursosHumanosPage() {
   // ---- Búsqueda y filtros (compartidos entre ambas pestañas) ----
   const [searchTerm, setSearchTerm] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<string>("TODOS");
-  const [fechaFiltro, setFechaFiltro] = useState<Date | undefined>(undefined);
+  const [fechaDesde, setFechaDesde] = useState<Date | undefined>(undefined);
+  const [fechaHasta, setFechaHasta] = useState<Date | undefined>(undefined);
   const [vehiculo, setVehiculo] = useState("TODOS");
   const [placas, setPlacas] = useState<string[]>([]);
 
@@ -324,10 +360,11 @@ export default function RegistroRecursosHumanosPage() {
   const filtros = useMemo(
     () => ({
       estado: filtroEstado !== "TODOS" ? filtroEstado : undefined,
-      fecha: fechaFiltro ? format(fechaFiltro, "yyyy-MM-dd") : undefined,
+      fechaDesde: fechaDesde ? format(fechaDesde, "yyyy-MM-dd") : undefined,
+      fechaHasta: fechaHasta ? format(fechaHasta, "yyyy-MM-dd") : undefined,
       vehiculo: vehiculo !== "TODOS" ? vehiculo : undefined,
     }),
-    [filtroEstado, fechaFiltro, vehiculo]
+    [filtroEstado, fechaDesde, fechaHasta, vehiculo]
   );
 
   // ---- Exportación a Excel ----
@@ -481,61 +518,40 @@ export default function RegistroRecursosHumanosPage() {
                 </Select>
               </div>
 
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" className="justify-start text-left font-normal">
-                    <CalendarIcon className="mr-2 h-4 w-4" />
-                    {fechaFiltro ? format(fechaFiltro, "PPP", { locale: es }) : <span>Filtrar por fecha</span>}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={fechaFiltro}
-                    onSelect={(d) => {
-                      setFechaFiltro(d);
-                      setPageCompra(1);
-                      setPageServicio(1);
-                    }}
-                    locale={es}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <SelectorFecha
+                etiqueta="Fecha inicio"
+                fecha={fechaDesde}
+                onChange={(d) => {
+                  setFechaDesde(d);
+                  setPageCompra(1);
+                  setPageServicio(1);
+                }}
+                deshabilitar={(dia) => !!fechaHasta && dia > fechaHasta}
+              />
+              <SelectorFecha
+                etiqueta="Fecha final"
+                fecha={fechaHasta}
+                onChange={(d) => {
+                  setFechaHasta(d);
+                  setPageCompra(1);
+                  setPageServicio(1);
+                }}
+                deshabilitar={(dia) => !!fechaDesde && dia < fechaDesde}
+              />
 
-              <div className="min-w-[180px]">
-                <Select
-                  value={vehiculo}
-                  onValueChange={(v) => {
-                    setVehiculo(v);
-                    setPageCompra(1);
-                    setPageServicio(1);
-                  }}
-                >
-                  <SelectTrigger aria-label="Filtrar por vehículo">
-                    <SelectValue placeholder="Vehículo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="TODOS">Todos los vehículos</SelectItem>
-                    {placas.map((placa) => (
-                      <SelectItem key={placa} value={placa}>{placa}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {fechaFiltro && (
+              {(fechaDesde || fechaHasta) && (
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setFechaFiltro(undefined);
+                    setFechaDesde(undefined);
+                    setFechaHasta(undefined);
                     setPageCompra(1);
                     setPageServicio(1);
                   }}
                 >
                   <X className="h-4 w-4 mr-1" />
-                  Limpiar fecha
+                  Limpiar fechas
                 </Button>
               )}
             </CardContent>
