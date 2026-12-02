@@ -316,6 +316,9 @@ export default function OrdenCompraPage() {
   const [isUploadFacturaDialogOpen, setIsUploadFacturaDialogOpen] = useState(false);
   const [selectedFileCotizacion, setSelectedFileCotizacion] = useState<File | null>(null);
   const [selectedFileFactura, setSelectedFileFactura] = useState<File | null>(null);
+  const [isUploadGuiaTransDialogOpen, setIsUploadGuiaTransDialogOpen] = useState(false);
+  const [selectedFileGuiaTrans, setSelectedFileGuiaTrans] = useState<File | null>(null);
+  const [isUploadingGuiaTrans, setIsUploadingGuiaTrans] = useState(false);
   const [currentOrdenIdForUpload, setCurrentOrdenIdForUpload] = useState<number | null>(null);
   const [currentOrdenTypeForUpload, setCurrentOrdenTypeForUpload] = useState<"compra" | "servicio" | null>(null);
 
@@ -2090,6 +2093,62 @@ export default function OrdenCompraPage() {
     }
   };
 
+  // Guía de remisión transportistas (documento a nivel de orden)
+  const handleOpenUploadGuiaTransDialog = (ordenId: number, type: "compra" | "servicio") => {
+    setCurrentOrdenIdForUpload(ordenId);
+    setCurrentOrdenTypeForUpload(type);
+    setIsUploadGuiaTransDialogOpen(true);
+  };
+
+  const handleCloseUploadGuiaTransDialog = () => {
+    setIsUploadGuiaTransDialogOpen(false);
+    setSelectedFileGuiaTrans(null);
+    setCurrentOrdenIdForUpload(null);
+    setCurrentOrdenTypeForUpload(null);
+  };
+
+  const handleFileGuiaTransSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setSelectedFileGuiaTrans(file);
+    }
+  };
+
+  const handleConfirmUploadGuiaTrans = async () => {
+    if (!selectedFileGuiaTrans || !currentOrdenIdForUpload || !currentOrdenTypeForUpload) {
+      toast.error("No se ha seleccionado un archivo");
+      return;
+    }
+
+    setIsUploadingGuiaTrans(true);
+    const toastId = toast.loading("Subiendo guía de remisión transportistas...");
+    try {
+      const formData = new FormData();
+      formData.append("file", selectedFileGuiaTrans);
+
+      if (currentOrdenTypeForUpload === "compra") {
+        await ordenesCompraApi.uploadGuiaRemisionTransportista(currentOrdenIdForUpload, formData);
+      } else {
+        await ordenesServicioApi.uploadGuiaRemisionTransportista(currentOrdenIdForUpload, formData);
+      }
+
+      toast.dismiss(toastId);
+      toast.success("Guía de remisión transportistas subida exitosamente");
+      handleCloseUploadGuiaTransDialog();
+
+      loadOrdenesCompra();
+      loadOrdenesServicio();
+    } catch (error) {
+      console.error("Error al subir guía de remisión transportistas:", error);
+      toast.dismiss(toastId);
+      toast.error("Error al subir la guía de remisión transportistas", {
+        description: error instanceof Error ? error.message : "Error desconocido",
+      });
+    } finally {
+      setIsUploadingGuiaTrans(false);
+    }
+  };
+
   // Búsqueda, filtros y paginación ya resueltos en el servidor vía
   // Elasticsearch (ver fetchListadoCompra/fetchListadoServicio más arriba).
   const ordenesFiltradas = listadoCompra;
@@ -2459,6 +2518,22 @@ export default function OrdenCompraPage() {
                                         Comp. Retención
                                       </span>
                                     )}
+                                    {orden.url_guia_remision_transportista ? (
+                                      <a
+                                        href={orden.url_guia_remision_transportista}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 text-teal-700 rounded text-xs hover:bg-teal-200"
+                                      >
+                                        <FileText className="h-3 w-3" />
+                                        Guía Remisión Transportistas
+                                      </a>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-400 rounded text-xs cursor-not-allowed">
+                                        <FileText className="h-3 w-3" />
+                                        Guía Remisión Transportistas
+                                      </span>
+                                    )}
                                   </div>
 
                                   {/* Mostrar número de serie si existe */}
@@ -2658,6 +2733,18 @@ export default function OrdenCompraPage() {
                                 >
                                   <Upload className="h-3 w-3" />
                                   Subir Factura
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    orden.id_orden_compra &&
+                                    handleOpenUploadGuiaTransDialog(orden.id_orden_compra, "compra")
+                                  }
+                                  disabled={!orden.id_orden_compra}
+                                  className="flex items-center gap-1 bg-teal-600 hover:bg-teal-700"
+                                >
+                                  <Upload className="h-3 w-3" />
+                                  Subir Guía Rem. Transportistas
                                 </Button>
                               </div>
                             </div>
@@ -2895,6 +2982,22 @@ export default function OrdenCompraPage() {
                                         Comp. Retención
                                       </span>
                                     )}
+                                    {orden.url_guia_remision_transportista ? (
+                                      <a
+                                        href={orden.url_guia_remision_transportista}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2 py-1 bg-teal-100 text-teal-700 rounded text-xs hover:bg-teal-200"
+                                      >
+                                        <FileText className="h-3 w-3" />
+                                        Guía Remisión Transportistas
+                                      </a>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-400 rounded text-xs cursor-not-allowed">
+                                        <FileText className="h-3 w-3" />
+                                        Guía Remisión Transportistas
+                                      </span>
+                                    )}
                                   </div>
 
                                   {/* Mostrar número de serie si existe */}
@@ -3094,6 +3197,18 @@ export default function OrdenCompraPage() {
                                 >
                                   <Upload className="h-3 w-3" />
                                   Subir Factura
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    orden.id_orden_servicio &&
+                                    handleOpenUploadGuiaTransDialog(orden.id_orden_servicio, "servicio")
+                                  }
+                                  disabled={!orden.id_orden_servicio}
+                                  className="flex items-center gap-1 bg-teal-600 hover:bg-teal-700"
+                                >
+                                  <Upload className="h-3 w-3" />
+                                  Subir Guía Rem. Transportistas
                                 </Button>
                               </div>
                             </div>
@@ -6030,6 +6145,81 @@ export default function OrdenCompraPage() {
                       onClick={handleConfirmUploadFactura}
                       disabled={!selectedFileFactura}
                       className="bg-orange-600 hover:bg-orange-700"
+                    >
+                      <Upload className="h-4 w-4 mr-2" />
+                      Confirmar Subida
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+
+              {/* Diálogo para subir Guía de Remisión Transportistas */}
+              <Dialog open={isUploadGuiaTransDialogOpen} onOpenChange={(open) => { if (!open) handleCloseUploadGuiaTransDialog(); }}>
+                <DialogContent className="sm:max-w-[500px]">
+                  <DialogHeader>
+                    <DialogTitle>Subir Guía de Remisión Transportistas</DialogTitle>
+                    <DialogDescription>
+                      Seleccione el archivo de la guía de remisión transportistas para la orden {currentOrdenTypeForUpload === "compra" ? "de compra" : "de servicio"} #{currentOrdenIdForUpload}
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-4 py-4">
+                    <div className="border-2 border-dashed border-teal-300 rounded-lg p-6 text-center hover:border-teal-400 transition-colors">
+                      <input
+                        type="file"
+                        id="file-upload-guia-trans"
+                        accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png"
+                        onChange={handleFileGuiaTransSelect}
+                        className="hidden"
+                      />
+                      <label
+                        htmlFor="file-upload-guia-trans"
+                        className="cursor-pointer flex flex-col items-center"
+                      >
+                        <Upload className="h-12 w-12 text-teal-400 mb-3" />
+                        <p className="text-sm font-semibold text-gray-700 mb-1">
+                          Haz clic para seleccionar la guía
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          PDF, Word, Excel, o Imágenes
+                        </p>
+                      </label>
+                    </div>
+
+                    {selectedFileGuiaTrans && (
+                      <div className="bg-teal-50 border border-teal-200 rounded-lg p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <FileText className="h-8 w-8 text-teal-600" />
+                            <div>
+                              <p className="text-sm font-semibold text-gray-900">
+                                {selectedFileGuiaTrans.name}
+                              </p>
+                              <p className="text-xs text-gray-500">
+                                {(selectedFileGuiaTrans.size / 1024).toFixed(2)} KB
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => setSelectedFileGuiaTrans(null)}
+                            className="text-gray-400 hover:text-red-600 transition-colors"
+                            title="Quitar archivo"
+                          >
+                            <X className="h-5 w-5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" onClick={handleCloseUploadGuiaTransDialog}>
+                      Cancelar
+                    </Button>
+                    <Button
+                      onClick={handleConfirmUploadGuiaTrans}
+                      disabled={!selectedFileGuiaTrans || isUploadingGuiaTrans}
+                      className="bg-teal-600 hover:bg-teal-700"
                     >
                       <Upload className="h-4 w-4 mr-2" />
                       Confirmar Subida

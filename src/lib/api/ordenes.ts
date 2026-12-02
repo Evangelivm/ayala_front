@@ -74,6 +74,7 @@ export interface OrdenBaseData {
   firma_genera?: string | null; // Firma impresa en el PDF: "vladimir" | "raul" | null
   multifacturas_nros?: string | null; // Números de factura de multifacturas (comma-separated)
   url_comprobante_retencion?: string | null; // URL del comprobante de retención
+  url_guia_remision_transportista?: string | null; // URL de la guía de remisión transportistas
   nro_serie?: string | null; // Número de serie del comprobante de retención
   placa_unidad?: string | null; // Placa del camión/unidad asignada
   tipo_unidad?: string | null; // Tipo de unidad (CAMION o MAQUINARIA)
@@ -502,6 +503,32 @@ export const ordenesCompraApi = {
     }
   },
 
+  // Subir guía de remisión transportistas para orden de compra
+  uploadGuiaRemisionTransportista: async (id: number, formData: FormData): Promise<{
+    success: boolean;
+    message: string;
+    fileUrl: string;
+    filePath: string;
+    fileId: string;
+  }> => {
+    try {
+      const response = await uploadFileWithRetry(
+        `${API_BASE_URL}/ordenes-compra/${id}/upload-guia-remision-transportista`,
+        formData,
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Error al subir guía de remisión transportistas');
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error("Error subiendo guía de remisión transportistas de orden de compra:", error);
+      throw error;
+    }
+  },
+
   // Subir comprobante de retención para orden de compra
   uploadComprobanteRetencion: async (id: number, formData: FormData): Promise<{
     success: boolean;
@@ -631,6 +658,15 @@ export const ordenesCompraApi = {
       await api.patch(`/ordenes-compra/${id}/remove-factura`);
     } catch (error) {
       console.error("Error eliminando factura de orden de compra:", error);
+      throw error;
+    }
+  },
+
+  removeGuiaRemisionTransportista: async (id: number): Promise<void> => {
+    try {
+      await api.patch(`/ordenes-compra/${id}/remove-guia-remision-transportista`);
+    } catch (error) {
+      console.error("Error eliminando guía de remisión transportistas de orden de compra:", error);
       throw error;
     }
   },
@@ -954,6 +990,32 @@ export const ordenesServicioApi = {
     }
   },
 
+  // Subir guía de remisión transportistas para orden de servicio
+  uploadGuiaRemisionTransportista: async (id: number, formData: FormData): Promise<{
+    success: boolean;
+    message: string;
+    fileUrl: string;
+    filePath: string;
+    fileId: string;
+  }> => {
+    try {
+      const response = await uploadFileWithRetry(
+        `${API_BASE_URL}/ordenes-servicio/${id}/upload-guia-remision-transportista`,
+        formData,
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || 'Error al subir guía de remisión transportistas');
+      }
+
+      return response.json();
+    } catch (error) {
+      console.error("Error subiendo guía de remisión transportistas de orden de servicio:", error);
+      throw error;
+    }
+  },
+
   // Subir comprobante de retención para orden de servicio
   uploadComprobanteRetencion: async (id: number, formData: FormData): Promise<{
     success: boolean;
@@ -1083,6 +1145,15 @@ export const ordenesServicioApi = {
       await api.patch(`/ordenes-servicio/${id}/remove-factura`);
     } catch (error) {
       console.error("Error eliminando factura de orden de servicio:", error);
+      throw error;
+    }
+  },
+
+  removeGuiaRemisionTransportista: async (id: number): Promise<void> => {
+    try {
+      await api.patch(`/ordenes-servicio/${id}/remove-guia-remision-transportista`);
+    } catch (error) {
+      console.error("Error eliminando guía de remisión transportistas de orden de servicio:", error);
       throw error;
     }
   },
