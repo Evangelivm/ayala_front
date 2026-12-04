@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { CantidadInput } from "@/components/ui/cantidad-input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -5081,19 +5082,12 @@ export default function OrdenCompraPage() {
                                   {item.unidadMed}
                                 </TableCell>
                                 <TableCell>
-                                  <Input
-                                    type="number"
+                                  <CantidadInput
                                     value={item.cantidad_solicitada}
-                                    onChange={(e) =>
-                                      handleItemChange(
-                                        index,
-                                        "cantidad_solicitada",
-                                        parseFloat(e.target.value) || 0
-                                      )
+                                    onValueChange={(cantidad) =>
+                                      handleItemChange(index, "cantidad_solicitada", cantidad)
                                     }
                                     className="h-8 text-xs border border-gray-300 p-2 text-center rounded"
-                                    min="0"
-                                    step="0.01"
                                     required
                                   />
                                 </TableCell>

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CantidadInput } from "@/components/ui/cantidad-input";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -1023,7 +1024,7 @@ export function OrdenEditDialog({
                           />
                         </TableCell>
                         <TableCell>
-                          <Input type="number" value={item.cantidad_solicitada} onChange={(e) => handleItemChange(index, "cantidad_solicitada", parseFloat(e.target.value) || 0)} className="h-8 text-xs text-center" min="0" step="0.01" />
+                          <CantidadInput value={item.cantidad_solicitada} onValueChange={(cantidad) => handleItemChange(index, "cantidad_solicitada", cantidad)} className="h-8 text-xs text-center" />
                         </TableCell>
                         <TableCell>
                           <Input type="number" value={item.precio_unitario} onChange={(e) => handleItemChange(index, "precio_unitario", parseFloat(e.target.value) || 0)} className="h-8 text-xs text-right font-mono" min="0" step="0.01" />
