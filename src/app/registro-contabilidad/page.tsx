@@ -12,6 +12,7 @@ import {
   urlHelpers,
 } from "@/lib/connections";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GuiaTransportistaLink } from "@/components/guia-transportista-link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -757,6 +758,7 @@ export default function RegistroContabilidadPage() {
                                         Comp. Retención
                                       </span>
                                     )}
+                                    <GuiaTransportistaLink url={orden.url_guia_remision_transportista} size="md" />
                                   </div>
 
                                   {/* Mostrar número de serie si existe */}
@@ -1128,6 +1130,7 @@ export default function RegistroContabilidadPage() {
                                         Comp. Retención
                                       </span>
                                     )}
+                                    <GuiaTransportistaLink url={orden.url_guia_remision_transportista} size="md" />
                                   </div>
 
                                   {/* Mostrar número de serie si existe */}

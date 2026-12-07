@@ -82,6 +82,7 @@ function DocumentosLinks({
   urlCotizacion,
   urlFactura,
   urlComprobanteRetencion,
+  urlGuiaTransportista,
   nroSerie,
 }: {
   pdfUrl: string;
@@ -89,6 +90,7 @@ function DocumentosLinks({
   urlCotizacion: string | null | undefined;
   urlFactura: string | null | undefined;
   urlComprobanteRetencion: string | null | undefined;
+  urlGuiaTransportista: string | null | undefined;
   nroSerie: string | null | undefined;
 }) {
   const documentos = [
@@ -97,6 +99,7 @@ function DocumentosLinks({
     { label: "Cotización", href: urlCotizacion, Icon: ExternalLink, className: "bg-purple-100 text-purple-700 focus:bg-purple-200 focus:text-purple-700" },
     { label: "Factura", href: urlFactura, Icon: ExternalLink, className: "bg-orange-100 text-orange-700 focus:bg-orange-200 focus:text-orange-700" },
     { label: "Comp. Ret.", href: urlComprobanteRetencion, Icon: FileText, className: "bg-indigo-100 text-indigo-700 focus:bg-indigo-200 focus:text-indigo-700" },
+    { label: "Guía Rem. Transp.", href: urlGuiaTransportista, Icon: FileText, className: "bg-teal-100 text-teal-700 focus:bg-teal-200 focus:text-teal-700" },
   ];
   const disponibles = documentos.filter((d) => d.href).length;
 
@@ -320,6 +323,7 @@ function TablaOrdenes({ ordenes, claseNumero }: { ordenes: FilaOrden[]; claseNum
                       urlCotizacion={orden.url_cotizacion}
                       urlFactura={orden.url_factura}
                       urlComprobanteRetencion={orden.url_comprobante_retencion}
+                      urlGuiaTransportista={orden.url_guia_remision_transportista}
                       nroSerie={orden.nro_serie}
                     />
                   </TableCell>

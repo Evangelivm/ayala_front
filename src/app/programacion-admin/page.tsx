@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GuiaTransportistaLink } from "@/components/guia-transportista-link";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -1885,6 +1886,7 @@ function OrdenesCompraTab({ borradorPendiente, onBorradorAbierto }: TabBorradorP
                               <FileText className="h-3 w-3" /> Comp. Retención
                             </span>
                           )}
+                          <GuiaTransportistaLink url={item.url_guia_remision_transportista} size="sm" />
                         </div>
 
                         {/* N° Factura */}
@@ -2651,6 +2653,7 @@ function OrdenesServicioTab({ borradorPendiente, onBorradorAbierto }: TabBorrado
                               <FileText className="h-3 w-3" /> Comp. Retención
                             </span>
                           )}
+                          <GuiaTransportistaLink url={item.url_guia_remision_transportista} size="sm" />
                         </div>
 
                         {/* N° Factura */}
