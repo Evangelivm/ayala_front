@@ -5298,7 +5298,7 @@ export default function OrdenCompraPage() {
                                 onValueChange={(value) => {
                                   handleNuevaOrdenInputChange(
                                     "igvPorcentaje",
-                                    parseInt(value)
+                                    parseFloat(value)
                                   );
                                   calcularTotales(nuevaOrdenData.items);
                                 }}
@@ -5308,6 +5308,7 @@ export default function OrdenCompraPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="18">18%</SelectItem>
+                                  <SelectItem value="10.5">10.5%</SelectItem>
                                   <SelectItem value="10">10%</SelectItem>
                                   <SelectItem value="0">0%</SelectItem>
                                 </SelectContent>
