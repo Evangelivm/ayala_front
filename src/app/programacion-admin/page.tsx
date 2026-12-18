@@ -963,6 +963,29 @@ function ProgramacionTecnicaTab({ borradorPendiente, onBorradorAbierto }: TabBor
     }
   };
 
+  const handleRecuperarArchivosExtendida = async (item: ProgramacionTecnicaData, guia: GuiaRemisionData) => {
+    const identificador = item.identificador_unico;
+    if (!identificador || !guia.id_guia) return;
+    const nombre = `${guia.serie}-${String(guia.numero).padStart(4, '0')}`;
+    try {
+      toast.info(`Consultando archivos de guía ${nombre}...`);
+      const result = await guiasRemisionExtendidoApi.recuperarArchivosGuia(guia.id_guia);
+      if (result.success && result.data) {
+        toast.success(result.message);
+        addLog(item.id, `Recuperar Archivos ${nombre}`, "ok", result);
+        const guias = await guiasRemisionExtendidoApi.getByIdentificador(identificador);
+        setGuiasExtendidas((prev) => ({ ...prev, [identificador]: guias }));
+      } else {
+        toast.warning(result.message);
+        addLog(item.id, `Recuperar Archivos ${nombre}`, "error", result);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : "Error al recuperar archivos";
+      addLog(item.id, `Recuperar Archivos ${nombre}`, "error", { error: msg });
+      toast.error(msg);
+    }
+  };
+
   const handleEliminar = async (item: ProgramacionTecnicaData) => {
     const label = item.identificador_unico ?? `ID ${item.id}`;
     if (!confirm(`¿Está seguro de ELIMINAR el registro "${label}"?\n\nEl registro quedará oculto pero podrá restaurarse.`)) return;
@@ -1355,6 +1378,12 @@ function ProgramacionTecnicaTab({ borradorPendiente, onBorradorAbierto }: TabBor
                                       <Download className="h-3 w-3 mr-1" /> CDR
                                     </Button>
                                   ) : <span className="text-xs text-slate-400 px-1">-</span>}
+                                  {!hasLinks && !isDeleted && (
+                                    <Button size="sm" variant="outline" onClick={() => handleRecuperarArchivosExtendida(item, guia)}
+                                      className="h-6 px-2 text-xs bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200">
+                                      <ExternalLink className="h-3 w-3 mr-1" /> Recuperar Archivos
+                                    </Button>
+                                  )}
                                 </div>
                               </div>
                             );
