@@ -307,6 +307,10 @@ export default function OrdenCompraPage() {
   const [filtroAnio, setFiltroAnio] = useState<number>(() =>
     Math.min(Math.max(new Date().getFullYear(), 2026), 2027)
   );
+  // La página se pre-renderiza al compilar: los botones se pintan ya en el
+  // navegador para que el año marcado sea el del día en que se entra
+  const [montado, setMontado] = useState(false);
+  useEffect(() => setMontado(true), []);
   const PAGE_SIZE_ORDENES = 20;
   const [listadoCompra, setListadoCompra] = useState<OrdenCompraData[]>([]);
   const [listadoServicio, setListadoServicio] = useState<OrdenServicioData[]>([]);
@@ -3320,7 +3324,7 @@ export default function OrdenCompraPage() {
             <div className="flex items-center gap-3 flex-wrap">
               <div className="flex items-center gap-1" role="group" aria-label="Año de las órdenes">
                 <span className="text-sm font-medium mr-1">Año:</span>
-                {ANIOS_ORDENES.map((anio) => (
+                {montado && ANIOS_ORDENES.map((anio) => (
                   <Button
                     key={anio}
                     type="button"
