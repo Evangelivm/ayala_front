@@ -302,6 +302,11 @@ export default function OrdenCompraPage() {
   const [filtroCondicion, setFiltroCondicion] = useState<string>("todos");
 
   // Listado visible (búsqueda + paginación vía Elasticsearch)
+  // Años disponibles en el selector; abre en el año actual
+  const ANIOS_ORDENES = [2026, 2027];
+  const [filtroAnio, setFiltroAnio] = useState<number>(() =>
+    Math.min(Math.max(new Date().getFullYear(), 2026), 2027)
+  );
   const PAGE_SIZE_ORDENES = 20;
   const [listadoCompra, setListadoCompra] = useState<OrdenCompraData[]>([]);
   const [listadoServicio, setListadoServicio] = useState<OrdenServicioData[]>([]);
@@ -806,13 +811,14 @@ export default function OrdenCompraPage() {
   };
 
   const filtrosListado = useCallback(() => ({
+    anio: filtroAnio,
     fecha: fechaFiltro ? format(fechaFiltro, "yyyy-MM-dd") : undefined,
     placa: filtroPlaca !== "todos" ? filtroPlaca : undefined,
     chofer: filtroChofer !== "todos" ? filtroChofer : undefined,
     tipo: filtroTipo !== "todos" ? filtroTipo : undefined,
     condicion: filtroCondicion !== "todos" ? (filtroCondicion as "CREDITO" | "CONTADO") : undefined,
     agrupar: true, // este listado muestra cada multifactura como un solo grupo
-  }), [fechaFiltro, filtroPlaca, filtroChofer, filtroTipo, filtroCondicion]);
+  }), [filtroAnio, fechaFiltro, filtroPlaca, filtroChofer, filtroTipo, filtroCondicion]);
 
   const fetchListadoCompra = useCallback(async () => {
     try {
@@ -862,7 +868,7 @@ export default function OrdenCompraPage() {
     setPageListadoCompra(1);
     setPageListadoServicio(1);
      
-  }, [searchTerm, fechaFiltro, filtroPlaca, filtroChofer, filtroTipo, filtroCondicion]);
+  }, [searchTerm, filtroAnio, fechaFiltro, filtroPlaca, filtroChofer, filtroTipo, filtroCondicion]);
 
   // Funciones para centros de costo - Selects independientes (deprecado, se usará las nuevas)
   const loadCentrosCosto = async () => {
@@ -3312,6 +3318,22 @@ export default function OrdenCompraPage() {
             </div>
 
             <div className="flex items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-1" role="group" aria-label="Año de las órdenes">
+                <span className="text-sm font-medium mr-1">Año:</span>
+                {ANIOS_ORDENES.map((anio) => (
+                  <Button
+                    key={anio}
+                    type="button"
+                    size="sm"
+                    variant={filtroAnio === anio ? "default" : "outline"}
+                    aria-pressed={filtroAnio === anio}
+                    onClick={() => setFiltroAnio(anio)}
+                  >
+                    {anio}
+                  </Button>
+                ))}
+              </div>
+
               <div className="flex items-center gap-2">
                 <Label htmlFor="search-term" className="text-sm font-medium whitespace-nowrap">
                   Buscar:

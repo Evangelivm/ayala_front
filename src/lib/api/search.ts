@@ -37,6 +37,8 @@ export interface FiltrosOrdenes {
   condicion?: "CREDITO" | "CONTADO";
   // Placa asignada a la orden o a alguno de sus ítems
   vehiculo?: string;
+  // Año de la orden (según su fecha)
+  anio?: number;
   // Intervalo sobre la fecha de la orden (yyyy-MM-dd)
   fechaDesde?: string;
   fechaHasta?: string;
